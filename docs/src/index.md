@@ -27,12 +27,12 @@ features:
     details: Model transport properties in all fluid phases based on few experimental data
     link: /transport_properties
 
-  - icon: <img width="150" height="64" src="logos/clapeyron_without_text.svg" alt="Clapeyron"/>
+  - icon: <img width="150" height="64" src="assets/clapeyron_without_text.svg" alt="Clapeyron"/>
     title: Built on Clapeyron.jl
     details: Use the rich thermodynamics solvers from Clapeyron.jl
     link: https://github.com/ClapeyronThermo/Clapeyron.jl
 
-  - icon: 📊
+  - icon: <img width="150" height="64" src="assets/logo_MLPROP.svg" alt="MLPROP"/>
     title: Website
     details: See our website for interactive calculation of thermodynamic properties based on the MLPROP models
     link: https://ml-prop.mv.rptu.de/

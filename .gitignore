@@ -8,3 +8,6 @@ scripts/
 debug*
 paper.pdf
 jats/
+*.json
+docs/dev.jl
+docs/src/tutorials/*.md

@@ -11,7 +11,7 @@ tutorials = [
     "Fitting new models"     => "fitting",
 ]
 
-## Generate tutorial markdown from Literate sources
+# Generate tutorial markdown from Literate sources
 for (_, slug) in tutorials
     Literate.markdown(
         joinpath(@__DIR__, "src", "tutorials", "$(slug).jl"),
@@ -27,18 +27,18 @@ makedocs(
     doctest  = !DEV,
     warnonly = DEV,
     format = DocumenterVitepress.MarkdownVitepress(
-    repo = "github.com/se-schmitt/EntropyScaling.jl",
-    devbranch = "main",
-    devurl = "dev",
-    ),
+        repo = "github.com/se-schmitt/EntropyScaling.jl",
+        devbranch = "main",
+        devurl = "dev",
+        ),
     pages = [
-        #"Home" => "index.md",
+        "Home" => "index.md",
         "Getting Started" => "getting_started.md",
         "Transport Properties" => "transport_properties.md",
         "Models" => [
             "Entropy Scaling Models" => "models/ES_models.md",
             "Zero-density Transport models" => "models/CE_models.md"
-        ],
+            ],
         "Tutorials" => [title => "tutorials/$(slug).md" for (title, slug) in tutorials],
         "References" => "references.md"
     ],
