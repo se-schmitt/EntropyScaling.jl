@@ -35,14 +35,18 @@ end
 """
     ESFramework{E,P} <: ESFrameworkModel
 
-    ESFramework(components, eos=nothing; userlocations=String[], collision_integral=KimMonroe(), verbose=false)
-    ESFramework(components, eos, datasets::Vector{<:TransportPropertyData}; opts::FitOptions=FitOptions(), solute=nothing, verbose=false)
+    ESFramework(components, eos=nothing; userlocations=Dict(), collision_integral=KimMonroe(), σε_ce=(), verbose=false)
+    ESFramework(components, eos, datasets::Vector{<:TransportPropertyData}; tofit=Dict(), α_initial=nothing, collision_integral=KimMonroe(), σε_ce=(), verbose=false)
 
 Entropy scaling framework [schmitt_entropy_2024,schmitt_entropy_2025](@cite).
 
 The entropy scaling framework provides a physical way to model transport properties
 (viscosity, thermal conductivity, diffusion coefficients) based on molecular-based EOS.
 It enables fitting new models using only a few experimental data.
+
+If `eos` is built with `molecular_units=true` (e.g. `KolafaNezbeda(components; molecular_units=true)`),
+all inputs and outputs are in Lennard-Jones units (see [`ChapmanEnskog`](@ref)); `σε_ce` is then
+given in reduced units.
 
 # Parameters
 
@@ -51,6 +55,21 @@ It enables fitting new models using only a few experimental data.
 - `α2::CL.SingleParam`
 - `α3::CL.SingleParam`
 - `αln::CL.SingleParam`
+
+# Keywords
+
+**Model construction:**
+
+- `userlocations`: provide custom parameters
+- `collision_integral`: method to calculate the collision integral
+- `σε_ce`: Chapman-Enskog parameter given as `((σ₁,ε₁),(σ₂,ε₂),...)` ([σ] = Å, [ε] = K)
+
+**Fit:**
+
+- `tofit`: parameters to be fitted
+- `α_initial`: initial values for fit
+- `collision_integral`: method to calculate the collision integral
+- `σε_ce`: Chapman-Enskog parameter given as `((σ₁,ε₁),(σ₂,ε₂),...)` ([σ] = Å, [ε] = K)
 
 # Example
 
@@ -78,7 +97,7 @@ const PARAMS_FRAMEWORK = ["α0","α1","α2","α3","αln"]
 const REF_FRAMEWORK = ["10.1016/j.molliq.2023.123811","10.1038/s41467-025-57780-z"]
 
 # Parameter function
-function ESFramework(components, eos; userlocations=Dict(), collision_integral=KimMonroe(), verbose=false)
+function ESFramework(components, eos; userlocations=Dict(), collision_integral=KimMonroe(), σε_ce=(), verbose=false)
     _components = CL.format_components(components)
     _eos = _build_eos(_components, eos)
     
@@ -106,6 +125,9 @@ function ESFramework(components, eos; userlocations=Dict(), collision_integral=K
             _params = CL.getparams(_components, filepaths; userlocations=_userlocations, ignore_missing_singleparams=PARAMS_FRAMEWORK)
             components_missing = [all(_v.ismissingvalues[i] for (_,_v) in _params) for i in eachindex(_components)]
         end
+        for k in keys(_params)
+            _params[k] = convert(_params[k] isa CL.PairParam ? CL.PairParam{Float64} : CL.SingleParam{Float64}, _params[k])
+        end
 
         if any(components_missing)
             verbose && @info "No $(name(prop)) parameters found for components: $(join(_components[components_missing],','))."
@@ -121,7 +143,7 @@ function ESFramework(components, eos; userlocations=Dict(), collision_integral=K
 
             m = get_segment(_eos.params)
 
-            ce, Y₀⁺min = init_framework_params(_eos, prop; collision_integral)
+            ce, Y₀⁺min = init_framework_params(_eos, prop; collision_integral, σε=σε_ce)
             if prop isa AbstractDiffusionCoefficient
                 param = ESFrameworkDiffParam(α0,α1,α2,α3,αln,m,Y₀⁺min,ce)
             else
@@ -150,7 +172,7 @@ function get_segment(params)
 end
 
 # Fitting function
-function ESFramework(components, eos, datasets::Vector{<:TransportPropertyData}; tofit=Dict(), α_initial=nothing, collision_integral=KimMonroe(), verbose=false)
+function ESFramework(components, eos, datasets::Vector{<:TransportPropertyData}; tofit=Dict(), α_initial=nothing, collision_integral=KimMonroe(), σε_ce=(), verbose=false)
     _components = CL.format_components(components)
     _eos = _build_eos(_components, eos)
 
@@ -181,9 +203,9 @@ function ESFramework(components, eos, datasets::Vector{<:TransportPropertyData};
         end
 
         if !(prop isa AbstractDiffusionCoefficient) || ismissing(params_dict[DiffusionCoefficient()])
-            ce, Y₀⁺min = init_framework_params(_eos, prop; collision_integral)
+            ce, Y₀⁺min = init_framework_params(_eos, prop; collision_integral, σε=σε_ce)
             α0, α1, α2, α3, αln = get_α0(prop, _components)
-            m = _eos.params.segment
+            m = get_segment(_eos.params)
             if prop isa AbstractDiffusionCoefficient
                 param = ESFrameworkDiffParam(α0, α1, α2, α3, αln, m, Y₀⁺min, ce)
             else
@@ -280,39 +302,37 @@ get_α0(::AbstractDiffusionCoefficient, components) = begin
     return (CL.PairParam(_n,components,zeros(N,N)) for _n in ("α0","α1","α2","α3","αln"))
 end
 
-function init_framework_params(eos, prop; collision_integral)
+function init_framework_params(eos, prop; collision_integral, σε)
     N = length(eos)
+    _σε = isempty(σε) ? ntuple(_ -> (), Val(N)) : σε
 
     eos_pure = CL.split_model(eos)
-    cs = CL.crit_pure.(eos_pure)
-    (Tc, pc) = (getindex.(cs, 1), getindex.(cs, 2))
-    σε = correspondence_principle.(Tc, pc)
-    (σ, ε) = (getindex.(σε, 1), getindex.(σε, 2))
+    _σεTc = correspondence_principle.(eos_pure, _σε)
+    (σ, ε, Tc) = _diag.((getindex.(_σεTc, 1), getindex.(_σεTc, 2), getindex.(_σεTc, 3)))
 
     Mw = CL.mw(eos)
     _components = get_components(eos)
-    
-    ce = ChapmanEnskog(_components; userlocations=(; sigma=σ, epsilon=ε, Mw=Mw), collision_integral)
+
+    ce = ChapmanEnskog(_components; userlocations=(; sigma=σ, epsilon=ε, Mw=Mw), collision_integral, units=unit_constants(eos))
 
     _Y₀⁺min = zeros(N)
     for i in 1:N
-        optf(x) = property_CE_plus(prop, ce, eos, x[1]; i)
-        sol = optimize(optf, [2*Tc[i]], LBFGS(), Optim.Options(f_reltol=1e-8); autodiff=AutoForwardDiff())
-        _Y₀⁺min[i] = Optim.minimum(sol)[1]
+        optf(x) = property_CE_plus(prop, ce, eos, exp(x[1]); i)
+        sol = optimize(optf, [log(2*Tc[i])], LBFGS(), Optim.Options(f_reltol=1e-8); autodiff=AutoForwardDiff())
+        _Y₀⁺min[i] = Optim.minimum(sol)
     end
     Y₀⁺min = CL.SingleParam("minimum(Y₀⁺)", _components, _Y₀⁺min)
 
     return ce, Y₀⁺min
 end
 
-function init_framework_params(eos, ::AbstractDiffusionCoefficient; collision_integral)
+function init_framework_params(eos, ::AbstractDiffusionCoefficient; collision_integral, σε)
     N = length(eos)
+    _σε = isempty(σε) ? ntuple(_ -> (), Val(N)) : σε
 
     eos_pure = CL.split_model(eos)
-    cs = CL.crit_pure.(eos_pure)
-    (Tc, pc) = (getindex.(cs, 1), getindex.(cs, 2))
-    σε = correspondence_principle.(Tc, pc)
-    (σ, ε) = (getindex.(σε, 1), getindex.(σε, 2))
+    _σεTc = correspondence_principle.(eos_pure, _σε)
+    (σ, ε, Tc) = (getindex.(_σεTc, 1), getindex.(_σεTc, 2), _diag(getindex.(_σεTc, 3)))
 
     Mw = CL.mw(eos)
     _components = get_components(eos)
@@ -322,24 +342,35 @@ function init_framework_params(eos, ::AbstractDiffusionCoefficient; collision_in
 
     for i in 1:N, j = 1:N 
         if i == j
-            _ul = (; sigma=σ[i:j], epsilon=ε[i:j], Mw=Mw[i:j])
-            _ce = ChapmanEnskog(_components[i]; userlocations=_ul, collision_integral)
+            _ul = (; sigma=_get_σε_ce(σ,i,j), epsilon=_get_σε_ce(ε,i,j), Mw=Mw[i:j])
+            _ce = ChapmanEnskog(_components[i]; userlocations=_ul, collision_integral, units=unit_constants(eos))
             _prop = SelfDiffusionCoefficient(i)
             _eos = only(CL.split_model(eos, [i]))
         else
-            _ul = (; sigma=[mean(σ[[i,j]])], epsilon=[geomean(ε[[i,j]])], Mw=[calc_M_CE(Mw[[j,i]])])
-            _ce = ChapmanEnskog("$(_components[i]) in $(_components[j])"; userlocations=_ul, collision_integral)
+            _ul = (; sigma=[_calc_σ_ce(σ,i,j)], epsilon=[_calc_ε_ce(ε,i,j)], Mw=[calc_M_CE(_get_Mw_ce(Mw,j,i))])
+            _ce = ChapmanEnskog("$(_components[i]) in $(_components[j])"; userlocations=_ul, collision_integral, units=unit_constants(eos))
             _prop = InfDiffusionCoefficient(i => j)
             _eos = eos
         end
-        optf(x) = property_CE_plus(_prop, _ce, _eos, x[1]; i=j)
-        sol = optimize(optf, [2*Tc[j]], LBFGS(), Optim.Options(f_reltol=1e-8); autodiff=AutoForwardDiff())
+        optf(x) = property_CE_plus(_prop, _ce, _eos, exp(x[1]); i=j)
+        sol = optimize(optf, [log(2*Tc[j])], LBFGS(), Optim.Options(f_reltol=1e-8); autodiff=AutoForwardDiff())
         ce[i,j] = _ce
-        Y₀⁺min.values[i,j] = Optim.minimum(sol)[1]
+        Y₀⁺min.values[i,j] = Optim.minimum(sol)
     end
 
     return ce, Y₀⁺min
 end
+
+_diag(x::Vector) = x
+_diag(x::Matrix) = diag(x)
+_get_σε_ce(y::Vector, i, j) = y[i:j]
+_get_σε_ce(y::Matrix, i, j) = y[i,j]
+_get_Mw_ce(M::Vector, i, j) = M[[i,j]]
+_get_Mw_ce(M::Matrix, i, j) = M[i,j]
+_calc_σ_ce(σ::Vector, i, j) = mean(σ[[i,j]])
+_calc_σ_ce(σ::Matrix, i, j) = σ[i,j]
+_calc_ε_ce(ε::Vector, i, j) = geomean(ε[[i,j]])
+_calc_ε_ce(ε::Matrix, i, j) = ε[i,j]
 
 # Scaling model (correlation: Yˢ = Yˢ(sˢ,α,g))
 function scaling_model(param::ESFrameworkParam{<:AbstractViscosity}, s, x=[1.])
@@ -350,25 +381,33 @@ function scaling_model(param::ESFrameworkParam{<:AbstractThermalConductivity}, s
     g = (-1.9107, 1.0725)
     return generic_scaling_model(param, s, x, g)
 end
+const G_DIFF = (0.6632, 9.4714)
 function scaling_model(param::ESFrameworkParam{<:AbstractDiffusionCoefficient}, s, x=[1.])
-    g = (0.6632, 9.4714)
-    return exp(generic_scaling_model(param, s, x, g))
-end
-function scaling_model(param::ESFrameworkDiffParam, s, x=[1.])
-    g = (0.6632, 9.4714)
-    return exp.(generic_scaling_model(param, s, x, g))
+    return exp(generic_scaling_model(param, s, x, G_DIFF))
 end
 
 function generic_scaling_model(param::ESFrameworkParam, s, x, g)
-    num = _dot(param.α0,x) + _dot(param.αln,x)*log1p(s) + _dot(param.α1,x)*s + _dot(param.α2,x)*s^2 + _dot(param.α3,x)*s^3
+    α = map(p -> _dot(p, x), (param.α0, param.α1, param.α2, param.α3, param.αln))
+    return _scaling_poly(α, s, g)
+end
+
+function _scaling_poly((α0, α1, α2, α3, αln), s, g)
+    num = α0 + αln*log1p(s) + α1*s + α2*s^2 + α3*s^3
     denom = 1 + g[1]*log1p(s) + g[2]*s
     return num / denom
 end
 
-function generic_scaling_model(param::ESFrameworkDiffParam, s, x, g)
-    num = param.α0.values*x .+ (param.αln.values*x).*log1p(s) .+ (param.α1.values*x).*s .+ (param.α2.values*x).*s^2 .+ (param.α3.values*x).*s^3
-    denom = 1 + g[1]*log1p(s) + g[2]*s
-    return num ./ denom
+# diffusion coefficient from the pair parameters at indices `I` mixed with weights `w`
+function _diffusion_ES(param::ESFrameworkDiffParam, I, w, s, sˢ, T, ϱ, Y₀⁺)
+    wsum(f) = sum(wk*f(Ik) for (Ik, wk) in zip(I, w))
+    α = map(p -> wsum(Ik -> p.values[Ik]), (param.α0, param.α1, param.α2, param.α3, param.αln))
+    Dˢ = exp(_scaling_poly(α, sˢ, G_DIFF))
+    Y₀⁺min = inv(wsum(Ik -> inv(param.Y₀⁺min.values[Ik])))
+    Mw = wsum(Ik -> only(param.ce[Ik].Mw.values))
+    units = _units(param.ce)
+    Ws = W(sˢ)
+    D⁺ = _rosenfeld_diffusion(Dˢ, Mw, T, ϱ, units; inverse=true) * (-s/units.R)^(-2/3)
+    return D⁺ / (Ws/Y₀⁺ + (1-Ws)/Y₀⁺min)
 end
 
 #sigmoid function with bias
@@ -383,29 +422,28 @@ function scaling(param::ESFrameworkParam{P,TT}, eos, Y, T, ϱ, s, z=Z1; inverse=
 
     sˢ  = scaling_variable(param, s, z)
     Ws  = W(sˢ)
-    base = BaseParam(P(),param.ce.Mw)
+    base = BaseParam(P(),param.ce.Mw,param.ce.units)
     Yˢ  = (Ws/Y₀⁺ + (1-Ws)/Y₀⁺min)^k * plus_scaling(base, Y, T, ϱ, s, z; inverse)
     return Yˢ
 end
 
 function scaling_variable(param::Union{ESFrameworkParam, ESFrameworkDiffParam}, s, z=Z1)
-    return -s / R / _dot(param.m, z)
+    (; kB, NA) = _units(param.ce)
+    return -s / (kB*NA) / _dot(param.m, z)
 end
+_units(ce) = ce.units
+_units(ce::AbstractArray) = first(ce).units
 
-_init_selfdiff_param(params::ESFrameworkDiffParam) = _init_param(params, SelfDiffusionCoefficient())
-_init_msdiff_param(params::ESFrameworkDiffParam) = _init_param(params, MaxwellStefanDiffusionCoefficient(); idx=1:2)
-
-function _init_param(params::ESFrameworkDiffParam, prop; idx=nothing)
-    _idx = isnothing(idx) ? (1:length(params)) : idx
-    N = length(_idx)
-    components = params.α0.components[_idx]
+function _init_param(params::ESFrameworkDiffParam, prop; idx)
+    N = length(idx)
+    components = params.α0.components[idx]
     params_new = ESFrameworkParam(
         CL.SingleParam("α0", components, zeros(N)),
         CL.SingleParam("α1", components, zeros(N)),
         CL.SingleParam("α2", components, zeros(N)),
         CL.SingleParam("α3", components, zeros(N)),
         CL.SingleParam("αln", components, zeros(N)),
-        CL.SingleParam(params.m.name, components, getindex.(Ref(params.m), _idx)),
+        CL.SingleParam(params.m.name, components, getindex.(Ref(params.m), idx)),
         CL.SingleParam("Y₀⁺min", components, zeros(N)),
         ChapmanEnskog(
             components, 
@@ -413,35 +451,12 @@ function _init_param(params::ESFrameworkDiffParam, prop; idx=nothing)
             CL.SingleParam("epsilon", components, zeros(N)),
             CL.SingleParam("Mw", components, zeros(N)),
             params.ce[1,1].collision,
-            String[]
+            String[],
+            params.ce[1,1].units
         ),
         prop
     )
     return params_new
-end
-
-function _set_selfdiff_param!(param::ESFrameworkParam, param_all::ESFrameworkDiffParam, i)
-    for k in (:α0, :α1, :α2, :α3, :αln, :Y₀⁺min)
-        getproperty(param, k).values .= getproperty(param_all, k).values[i,:]
-    end
-    for k in (:Mw, :sigma, :epsilon)
-        getproperty(param.ce, k).values .= first.(getproperty.(getproperty.(param_all.ce[i,:], k), :values))
-    end
-    return nothing
-end
-
-function _set_msdiff_param!(param::ESFrameworkParam, param_all::ESFrameworkDiffParam, i, j)
-    for k in (:α0, :α1, :α2, :α3, :αln, :Y₀⁺min)
-        vals = getproperty(param_all, k).values
-        getproperty(param, k).values[1] = vals[j,i]
-        getproperty(param, k).values[2] = vals[i,j]
-    end
-    for k in (:Mw, :sigma, :epsilon)
-        vals = first.(getproperty.(getproperty.(param_all.ce, k), :values))
-        getproperty(param.ce, k).values[1] = vals[j,i]
-        getproperty(param.ce, k).values[2] = vals[j,i]
-    end
-    return nothing
 end
 
 function _set_ij_diff_param!(param::ESFrameworkParam, param_all::ESFrameworkDiffParam, i, j)
