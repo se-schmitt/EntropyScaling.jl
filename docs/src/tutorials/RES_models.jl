@@ -6,7 +6,7 @@
 #
 # Load the required packages.
 
-using EntropyScaling, Clapeyron, CoolProp, GLMakie
+using EntropyScaling, Clapeyron, CoolProp, CairoMakie
 
 # A small helper for axis labels (italic value name + unit):
 macro label_str(str)
