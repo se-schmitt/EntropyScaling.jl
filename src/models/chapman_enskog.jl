@@ -308,11 +308,12 @@ end
 
 # Ω_22_neufeld
 function Ω_22_neufeld(T_red)
-    return 1.6145*(T_red)^(-0.14874) + 0.52487*exp(-0.77320*T_red) + 2.16178*exp(-2.43787*T_red)
+    return 1.16145*(T_red)^(-0.14874) + 0.52487*exp(-0.77320*T_red) + 2.16178*exp(-2.43787*T_red)
 end
 
+# Ω_11_neufeld
 function Ω_11_neufeld(T_red)
-    return 1.0548*(T_red)^(-0.15504) + 0.54762*exp(-0.77320*T_red) + 2.16178*exp(-2.43787*T_red)
+    return 1.06036*(T_red)^(-0.15610) + 0.19300*exp(-0.47635*T_red) + 1.03587*exp(-1.52996*T_red) + 1.76474*exp(-3.89411*T_red)
 end
 
 const Tc_LJ = 1.321
