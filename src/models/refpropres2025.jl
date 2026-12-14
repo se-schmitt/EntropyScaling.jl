@@ -58,8 +58,13 @@ db_model_path(::Type{RefpropRES2025}) = joinpath("RefpropRES", "RefpropRES2025_[
 function RefpropRES2025(components, eos=nothing; userlocations=String[], ce_userlocations=String[], verbose=false)
     _components = CL.format_components(components)
 
-    _eos = _build_multifluid(_components, eos)
-    
+    _eos = try
+        _build_multifluid(_components, eos)
+    catch e
+        @warn "Failed to build EOS for components $(join(_components,',')): $e"
+        _build_multifluid(_components, eos; estimate_mixing=:lb)
+    end
+
     params_dict = _get_empty_params_dict()
     for prop in [Viscosity(), ThermalConductivity()]
         _userlocations = prop in keys(userlocations) ? userlocations[prop] : String[]

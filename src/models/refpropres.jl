@@ -106,10 +106,10 @@ function RefpropRES(components, eos=nothing; userlocations=Dict(), ce_userlocati
 end
 
 # Internal helper: build a MultiFluid EOS from component names
-_build_multifluid(components, eos::CL.EoSModel) = eos
-function _build_multifluid(components, ::Nothing)
+_build_multifluid(components, eos::CL.EoSModel; estimate_mixing=:off) = eos
+function _build_multifluid(components, ::Nothing; estimate_mixing=:off)
     mixing = CL.init_model(CL.AsymmetricMixing, components, String[], false)
-    eos = CL.MultiFluid(components; mixing)
+    eos = CL.MultiFluid(components; mixing, estimate_mixing)
     return eos
 end
 
