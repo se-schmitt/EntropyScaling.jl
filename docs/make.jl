@@ -9,6 +9,7 @@ const DEV = get(ENV, "DOCS_DEV", "") == "true"
 tutorials = [
     "Using RES Models"       => "RES_models",
     "Fitting new models"     => "fitting",
+    "Calculate binary diffusion coefficients" => "binary_diffusion",
 ]
 
 # Generate tutorial markdown from Literate sources

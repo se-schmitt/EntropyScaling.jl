@@ -15,8 +15,8 @@ hero:
       text: Getting started
       link: /getting_started
     - theme: alt
-      text: Tutorials
-      link: /tutorials
+      text: First tutorial
+      link: /tutorials/RES_models.md
     - theme: alt
       text: View on GitHub
       link: https://github.com/se-schmitt/EntropyScaling.jl
