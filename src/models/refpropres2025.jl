@@ -24,7 +24,7 @@ end
 
     RefpropRES2025(components, eos=nothing; userlocations=String[], ce_userlocations=String[], verbose=false)
 
-Entropy scaling model based on Refprop EOS for the viscosity from Martinek et al. (2025) [martinek_entropy_2025](@cite) (see also [`RefpropRES`](@ref)).
+Entropy scaling model based on Refprop EOS for the viscosity from Martinek et al. (2025) [martinek_entropy_2025](@cite) and from Li et al. (2024) [li_linking_2024](@cite) (see also [`RefpropRES`](@ref)).
 
 # Parameters
 
