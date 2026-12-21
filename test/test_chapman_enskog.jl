@@ -10,8 +10,9 @@
         # Argon
         σ, ε, Mw = 3.350, 143.2, 39.948             # Refprop
         model_Neufeld = ChapmanEnskog("argon"; userlocations=(;sigma=σ, epsilon=ε, Mw), collision_integral=EntropyScaling.Neufeld())
-        # @test viscosity(model_Neufeld, 200.)/1e-6 ≈ 7.6848 rtol=1e-2    
-        #TODO sth wrong with Neufeld
+        @test viscosity(model_Neufeld, 200.)/1e-6 ≈ 15.9725 rtol=2e-2       # NIST value (200 K, 1 kPa)
+        model_KimMonroe = ChapmanEnskog("argon"; userlocations=(;sigma=σ, epsilon=ε, Mw))
+        @test viscosity(model_Neufeld, 200.) ≈ viscosity(model_KimMonroe, 200.) rtol=3e-3
     end
     
     @testset "Maxwell-Stefan diffusion" begin
@@ -29,5 +30,11 @@
     @testset "Collision Integrals" begin
         @test EntropyScaling.Ω_22(0.9) ≈ 1.68262401248626
         @test EntropyScaling.Ω_11(0.9) ≈ 1.517529517136435
+
+        # Neufeld et al. (1972) agree with Kim and Monroe (2014) within 0.2 % for 0.3 ≤ T* ≤ 100
+        for T_red in (0.3, 0.5, 1.0, 2.0, 5.0, 10.0, 50.0, 100.0)
+            @test EntropyScaling.Ω_22_neufeld(T_red) ≈ EntropyScaling.Ω_22(T_red) rtol=3e-3
+            @test EntropyScaling.Ω_11_neufeld(T_red) ≈ EntropyScaling.Ω_11(T_red) rtol=3e-3
+        end
     end
 end
