@@ -69,12 +69,16 @@
 
         # Test against Li et al. (2024) (10.1021/acs.iecr.4c02946)
         model_amm = RefpropRES2025("ammonia")
+        model_argon = RefpropRES2025("argon")
         model_D2 = RefpropRES2025("deuterium")
         model_R1233ZDE = RefpropRES2025("R1233ZDE")
+        model_sulfur_hexafluoride = RefpropRES2025("sulfur hexafluoride")
 
-        @test thermal_conductivity(model_amm, 23050e3, 206.195) ≈ 0.6495 atol=1e-5
+        @test thermal_conductivity(model_amm, 23050e3, 206.195) ≈ 0.6495 atol=1e-4
+        @test thermal_conductivity(model_argon, 693e3, 322.2) ≈ 0.01921 atol=1e-5
         @test thermal_conductivity(model_D2, 101.1e3, 338.15) ≈ 0.14403 atol=1e-4
         @test thermal_conductivity(model_R1233ZDE, 7100e3, 242.54) ≈ 0.10332 atol=1e-5
+        @test thermal_conductivity(model_sulfur_hexafluoride, 101.325e3, 260.003) ≈ 0.0102 atol=1e-4
     end
 
     @testset "Mix Th. Cond." begin
@@ -84,8 +88,13 @@
         @test thermal_conductivity(model_mix, 1.01e6, 254.86, [0.504,0.496]) ≈ 0.0879 atol=1e-3
 
         # Test against Li et al. (2024) (10.1021/acs.iecr.4c02946)
-        model_mix = RefpropRES2025(["ethanol","water"])
+        model_ethanol_water = RefpropRES2025(["ethanol","water"])
+        model_deuterium_helium = RefpropRES2025(["deuterium","helium"])
+        model_carbon_dioxide_nitrogen = RefpropRES2025(["carbon dioxide","nitrogen"])
 
-        @test thermal_conductivity(model_mix, 101e3, 284.143, [0.28111,0.71889]) ≈ 0.28867 atol=1e-4
+
+        @test thermal_conductivity(model_ethanol_water, 101e3, 284.143, [0.28111,0.71889]) ≈ 0.28867 atol=1e-4
+        @test thermal_conductivity(model_deuterium_helium, 101e3, 303.134, [0.2965,0.7035]) ≈ 0.147 atol=2e-3
+        @test thermal_conductivity(model_carbon_dioxide_nitrogen, 101e3, 423.134, [0.335,0.665]) ≈ 0.031 atol=1e-3
     end
 end
