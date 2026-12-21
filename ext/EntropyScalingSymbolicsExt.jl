@@ -13,7 +13,7 @@ const ES = EntropyScaling
 
 for TV in (Num, BasicSymbolic, Real), TT in (Num, BasicSymbolic, Real)
     TV === Real && TT === Real && continue
-    @eval ES.VT_thermal_conductivity(model::ES.RefpropRES, V::$TV, T::$TT, z::AbstractVector) =
+    @eval ES.VT_thermal_conductivity(model::ES.RefpropRESModel, V::$TV, T::$TT, z::AbstractVector) =
         Symbolics.wrap(Symbolics.term(ES.VT_thermal_conductivity, model, V, T, z))
 end
 
