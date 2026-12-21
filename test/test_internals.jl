@@ -64,6 +64,19 @@
             @test η_split ≈ η_ref rtol=1e-6
         end
 
+        @testset "RefpropRES2025" begin
+            comps = ["methane", "octane"]
+            model = RefpropRES2025(comps)
+            pures = Clapeyron.split_model(model)
+            @test length(pures) == 2
+            @test pures[2].components == ["octane"]
+
+            p, T = 1e5, 300.0
+            λ_split = thermal_conductivity(pures[1], p, T)
+            λ_ref = thermal_conductivity(RefpropRES2025("methane"), p, T)
+            @test λ_split ≈ λ_ref rtol=1e-6
+        end
+
         @testset "GCES" begin
             model = GCES(["hexane", "benzene"])
             pures = Clapeyron.split_model(model)

@@ -150,7 +150,7 @@ function scaling(param::AbstractRefpropRESParam{P,TT}, eos, Y, T, ϱ, s, z=Z1; i
             Y₀    = mix_CE(MasonSaxena(), param.ce, λ₀ .+ λ_int, z; YΦ=λ₀) + Δλ_c
             mass_frac_weighted_mixing = false
     elseif tp == ThermalConductivity() && param isa RefpropRES2025Param
-            λ₀   = thermal_conductivity(param.dg, NaN, T, z)
+            λ₀   = thermal_conductivity(param.ce, NaN, T, z)
             Δλ_c  = thermal_conductivity_critical(param.crit, eos, V, T, η, z)
             Y₀    = λ₀ + Δλ_c
             mass_frac_weighted_mixing = true
@@ -187,7 +187,7 @@ function thermal_conductivity_critical(crit, eos, V, T, η, z)
     ν_γ  = 0.63 / 1.239
 
     _missing = any(any(getproperty(crit,k).ismissingvalues) for k in (:φ0, :Γ, :qD, :Tref))
-    _missing && return 0.0
+    (_missing || isnothing(η)) && return 0.0
 
     φ0, Γ, qD, Tref = (_dot(getproperty(crit,k), z) for k in (:φ0, :Γ, :qD, :Tref))
 

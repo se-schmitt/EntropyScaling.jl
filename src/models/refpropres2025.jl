@@ -7,8 +7,7 @@ struct RefpropRES2025Param{P,T} <: AbstractRefpropRESParam{P,T}
     n4::CL.SingleParam{T}
     ξ::CL.SingleParam{T}
     crit::CritTCNParam{T}
-    dg::PolynomialDiluteGas
-    ce::ChapmanEnskog
+    ce::AbstractDiluteGasModel
     prop::P
 end
 
@@ -22,7 +21,7 @@ end
 """
     RefpropRES2025{E,P} <: RefpropRESModel
 
-    RefpropRES2025(components, eos=nothing; userlocations=String[], ce_userlocations=String[], verbose=false)
+    RefpropRES2025(components, eos=nothing; userlocations=String[], ce_userlocations=String[], dg_userlocations=String[], verbose=false)
 
 Entropy scaling model based on Refprop EOS for the viscosity from Martinek et al. (2025) [martinek_entropy_2025](@cite) and from Li et al. (2024) [li_linking_2024](@cite) (see also [`RefpropRES`](@ref)).
 
@@ -33,6 +32,14 @@ Entropy scaling model based on Refprop EOS for the viscosity from Martinek et al
 - `n3::SingleParam`: component-specific *or* global (group) parameters
 - `n4::SingleParam`: component-specific *or* global (group) parameters
 - `ξ::SingleParam`: component-specific scaling parameter (`ξ = 1` for individual fits)
+- `φ0::SingleParam`: critical parameter (optional, only for thermal conductivity)
+- `Γ::SingleParam`: critical parameter (optional, only for thermal conductivity)
+- `qD::SingleParam`: critical parameter (optional, only for thermal conductivity)
+- `Tref::SingleParam`: critical parameter (optional, only for thermal conductivity)
+
+The dilute gas contribution is calculated by a [`ChapmanEnskog`](@ref) model for the viscosity
+(parameters via `ce_userlocations`) and by a [`PolynomialDiluteGas`](@ref) model for the thermal
+conductivity (parameters `Mw`, `m0`, ..., `m4` via `dg_userlocations`).
 
 !!! info
     The default CoolProp EOS is used here which does not necessarily match the choice of the
@@ -55,7 +62,7 @@ RefpropRES2025
 
 db_model_path(::Type{RefpropRES2025}) = joinpath("RefpropRES", "RefpropRES2025_[PROP].csv")
 
-function RefpropRES2025(components, eos=nothing; userlocations=String[], ce_userlocations=String[], verbose=false)
+function RefpropRES2025(components, eos=nothing; userlocations=String[], ce_userlocations=String[], dg_userlocations=String[], verbose=false)
     _components = CL.format_components(components)
 
     _eos = try
@@ -80,12 +87,15 @@ function RefpropRES2025(components, eos=nothing; userlocations=String[], ce_user
             n4 = _params["n4"]
             ξ = _params["ξ"]
 
-            _ce_userlocations = isempty(ce_userlocations) ? CE_YANG2021_PATH : ce_userlocations 
-            ce = ChapmanEnskog(_components; userlocations=_ce_userlocations, collision_integral=KimMonroe())
+            ce = if prop isa ThermalConductivity
+                PolynomialDiluteGas(_components; userlocations=dg_userlocations, prop)
+            else
+                _ce_userlocations = isempty(ce_userlocations) ? CE_YANG2021_PATH : ce_userlocations
+                ChapmanEnskog(_components; userlocations=_ce_userlocations, collision_integral=KimMonroe())
+            end
             crit = CritTCNParam(_params["φ0"], _params["Γ"], _params["qD"], _params["Tref"])
-            dg = PolynomialDiluteGas(_components; userlocations=_userlocations, prop=prop)
 
-            params_dict[prop] = RefpropRES2025Param(n1,n2,n3,n4,ξ,crit,dg,ce,prop)
+            params_dict[prop] = RefpropRES2025Param(n1,n2,n3,n4,ξ,crit,ce,prop)
         end
     end
 

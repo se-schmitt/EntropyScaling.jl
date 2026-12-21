@@ -54,6 +54,9 @@ function PolynomialDiluteGas(components; userlocations=String[], prop=Viscosity(
 end
 PolynomialDiluteGas(comps::String; kwargs...) = PolynomialDiluteGas([comps]; kwargs...)
 
+CL.each_split_model(model::PolynomialDiluteGas, I) = PolynomialDiluteGas(
+    model.components[I], map(m -> CL.each_split_model(m, I), model.m), CL.each_split_model(model.Mw, I), model.sources, model.prop)
+
 function _property_polynomial(model::PolynomialDiluteGas{P,TT}, T, z) where {P,TT}
     x = z ./ sum(z)
     Y0_pure = zeros(promote_type(TT, typeof(T), eltype(x)), length(x))
