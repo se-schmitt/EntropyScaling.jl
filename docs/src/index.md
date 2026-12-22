@@ -7,7 +7,7 @@ hero:
   name: "EntropyScaling.jl"
   text: Documentation
   image:
-    src: /assets/logo.svg
+    src: /logo.svg
     alt: EntropyScaling.jl
   tagline: Transport property modeling based on entropy scaling and equations of state
   actions:
@@ -27,15 +27,19 @@ features:
     details: Model transport properties in all fluid phases based on few experimental data
     link: /transport_properties
 
-  - icon: <img width="150" height="64" src="assets/clapeyron_without_text.svg" alt="Clapeyron"/>
+  - icon:
+      src: /clapeyron_logo.svg
+      alt: Clapeyron
+      width: 122
+      height: 48
     title: Built on Clapeyron.jl
     details: Use the rich thermodynamics solvers from Clapeyron.jl
     link: https://github.com/ClapeyronThermo/Clapeyron.jl
 
-  - icon: <img width="150" height="64" src="assets/logo_MLPROP.svg" alt="MLPROP"/>
-    title: Website
-    details: See our website for interactive calculation of thermodynamic properties based on the MLPROP models
-    link: https://ml-prop.mv.rptu.de/
+  - icon: 📈
+    title: Fit a custom model
+    details: Fit entropy scaling models to your own experimental data with just a few lines of code
+    link: /tutorials/fitting
 ---
 ````
 
@@ -56,6 +60,7 @@ included in this package.
 Entropy scaling makes use of the fact that transport properties can be scaled such that the
 scaled transport property $Y^{\rm s}$ is a univariate function of the configurational (or
 residual) entropy $s_{\rm conf}$, i.e.
+
 $$Y^{\rm s} = Y^{\rm s}\left(s_{\rm conf}\right).$$
 
 Entropy scaling enables the prediction of transport properties in all fluid phases based on
