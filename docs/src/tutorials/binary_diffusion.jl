@@ -1,13 +1,19 @@
-# # `EntropyScaling.jl`: Example 3 - Binary diffusion coefficients
+# # Binary diffusion coefficients
 #
-# Load all required packages. As in the first example, we will use `EntropyScaling.jl` in combination with `Clapeyron.jl` (see documentation [here](https://github.com/ClapeyronThermo/Clapeyron.jl)) and `Makie.jl` will be used for plotting.
-# In this example, we calculate the Maxwell–Stefan and Fick diffusion coefficients for the real binary mixture *n-hexane* + *n-dodecane* and a LJ modelfluid over the whole composition range.
+# The entropy scaling framework [`ESFramework`](@ref) [schmitt_entropy_2025](@cite) also models diffusion coefficients in mixtures. In this tutorial, we calculate the Maxwell–Stefan and Fick diffusion coefficients over the whole composition range for
+#
+# - the real mixture *n*-hexane + *n*-dodecane and
+# - a binary Lennard-Jones (LJ) model fluid.
+
+# Load the required packages.
 
 using Clapeyron, EntropyScaling, CairoMakie
 
-# ## 0. Build ESFramework for real mixture
+# ## Real mixture: *n*-hexane + *n*-dodecane
 #
-# We build the ESFramework for the real mixture *n-hexane* + *n-dodecane* using the PC-SAFT equation of state. The binary interaction parameters *$α_2$* and *$α_3$* for the diffusion coefficients were fitted on infinite dilution data (similar to the [fitting tutorial](fitting.md), but instead of viscosity the diffusion coefficients were fitted).
+# ### 1. Create the entropy scaling model
+#
+# The model is based on the PC-SAFT EoS. The binary interaction parameters $α_2$ and $α_3$ were fitted to diffusion coefficients at infinite dilution (analogous to the [fitting tutorial](fitting.md)).
 
 subs = ["n-hexane", "n-dodecane"]
 
@@ -21,21 +27,21 @@ model = ESFramework(subs, PCSAFT(subs);
         ),
     ),
 )
-nothing #hide          
+nothing #hide
 
-
-# ## 1. Calculate diffusion coefficients
+# ### 2. Calculate diffusion coefficients
 #
-# Caluclate the fickian and maxwell-stefan diffusion coefficients for the whole composition range at three different temperatures with the functions ['fick_diffusion_coefficient'](@ref EntropyScaling.fick_diffusion_coefficient) and ['MS_diffusion_coefficient'](@ref EntropyScaling.MS_diffusion_coefficient).
+# The Maxwell–Stefan and Fick diffusion coefficients are calculated with [`MS_diffusion_coefficient`](@ref EntropyScaling.MS_diffusion_coefficient) and [`fick_diffusion_coefficient`](@ref EntropyScaling.fick_diffusion_coefficient) at three temperatures:
+
 p = 1e5
-temps = [298.15, 308.15, 323.15] 
+temps = [298.15, 308.15, 323.15]
 colors = [:blue, :red, :green]
 compositions = collect(0.0:0.01:1.0)
 
 
 fig_raw = Figure()
-ax_raw = Axis(fig_raw[1,1]; title="$(subs[1]) (1) + $(subs[2]) (2), p = $(p / 10^5) bar", 
-            xlabel=rich(rich("x", font=:italic), subscript("1"), " / mol mol", superscript("-1")), 
+ax_raw = Axis(fig_raw[1,1]; title="$(subs[1]) (1) + $(subs[2]) (2), p = $(p / 10^5) bar",
+            xlabel=rich(rich("x", font=:italic), subscript("1"), " / mol mol", superscript("-1")),
             ylabel=rich(rich("D", font=:italic), subscript("i"), " / 10", superscript("-9"), " m", superscript("2"), " s", superscript("-1")),
             xgridvisible = false, ygridvisible = false
                 )
@@ -48,8 +54,8 @@ for (T, c) in zip(temps, colors)
     comp = []
     for x in compositions
         ms_diff = MS_diffusion_coefficient(model, p, T, [x, 1-x]) # calculate Maxwell-Stefan diffusion coefficients
-        fick_diff = fick_diffusion_coefficient(model, p, T, [x, 1-x]) # calculate fickian diffusion coefficients
-        
+        fick_diff = fick_diffusion_coefficient(model, p, T, [x, 1-x]) # calculate Fick diffusion coefficients
+
         push!(diff_data_ms, ms_diff[1,2])
         push!(diff_data_fick, fick_diff[1,1])
         push!(comp, x)
@@ -87,10 +93,11 @@ xlims!(0,1)
 ylims!(1,4.0)
 fig_raw
 
-# ## 2. Calculate diffusion coefficients for LJ-fluid
+# ## Lennard-Jones fluid
 #
-# For Calculations of LJ modellfluids the argument `molecular_units=true` has to be set in the EOS. For LJ fluids the size parameter 'sigma', the energy parameter 'epsilon', the molar mass 'Mw' and the binary interaction parameters 'k' have to be set.
-# The binary interaction parameters *α_2* and *α_3* were from the literature [schmitt_entropy_2024](@cite)).
+# ### 1. Create the entropy scaling model
+#
+# For LJ fluids, the EoS has to be built with `molecular_units=true`, so that all inputs and outputs are in LJ units. The size parameter `sigma`, the energy parameter `epsilon`, the molar mass `Mw`, and the binary interaction parameter `k` are set through `userlocations`. The parameters $α_2$ and $α_3$ are taken from the literature [schmitt_entropy_2024](@cite).
 
 subs = ["A", "B"]
 eos = KolafaNezbeda(subs; molecular_units=true,
@@ -106,20 +113,21 @@ model = ESFramework(subs, eos;
             )
         )
     ,)
+nothing #hide
 
-
-nothing #hide    
-
+# ### 2. Calculate diffusion coefficients
+#
+# The diffusion coefficients are calculated as for the real mixture, with pressure and temperature in LJ units:
 
 p = 0.13
-temps = [0.79, 0.855, 0.92] 
+temps = [0.79, 0.855, 0.92]
 colors = [:blue, :red, :green]
 compositions = collect(0.0:0.01:1.0)
 
 
 fig_raw = Figure()
-ax_raw = Axis(fig_raw[1,1]; title="$(subs[1]) (1) + $(subs[2]) (2), p* = $(p)", 
-            xlabel=rich(rich("x", font=:italic), subscript("1"), " / mol mol", superscript("-1")), 
+ax_raw = Axis(fig_raw[1,1]; title="$(subs[1]) (1) + $(subs[2]) (2), p* = $(p)",
+            xlabel=rich(rich("x", font=:italic), subscript("1"), " / mol mol", superscript("-1")),
             ylabel=rich(rich("D*", font=:italic), subscript("i")),
             xgridvisible = false, ygridvisible = false
                 )
@@ -132,8 +140,8 @@ for (T, c) in zip(temps, colors)
     comp = []
     for x in compositions
         ms_diff = MS_diffusion_coefficient(model, p, T, [x, 1-x]) # calculate Maxwell-Stefan diffusion coefficients
-        fick_diff = fick_diffusion_coefficient(model, p, T, [x, 1-x]) # calculate fickian diffusion coefficients
-        
+        fick_diff = fick_diffusion_coefficient(model, p, T, [x, 1-x]) # calculate Fick diffusion coefficients
+
         push!(diff_data_ms, ms_diff[1,2])
         push!(diff_data_fick, fick_diff[1,1])
         push!(comp, x)

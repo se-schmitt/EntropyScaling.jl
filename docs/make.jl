@@ -7,9 +7,9 @@ const DEV = get(ENV, "DOCS_DEV", "") == "true"
 
 ## Tutorials -- order here defines the order shown in the sidebar
 tutorials = [
-    "Using RES Models"       => "RES_models",
-    "Fitting new models"     => "fitting",
-    "Calculate binary diffusion coefficients" => "binary_diffusion",
+    "Pre-parameterized models from literature" => "literature_models",
+    "Fitting custom models"                    => "fitting",
+    "Calculate binary diffusion coefficients"  => "binary_diffusion",
 ]
 
 # Generate tutorial markdown from Literate sources
