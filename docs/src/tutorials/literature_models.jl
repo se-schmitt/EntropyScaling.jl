@@ -55,11 +55,12 @@ end
 
 λl = thermal_conductivity.(Ref(model), px, Tx; phase=:liquid)
 λv = thermal_conductivity.(Ref(model), px, Tx; phase=:vapor)
+nothing #hide
 
 # Alternatively, the `VT_` functions could be used, e.g. for ηl:
 
 ηl = EntropyScaling.VT_viscosity.(model, vlx, Tx)
-
+nothing #hide
 # ### 3. Plotting the results
 
 fig = Figure()
@@ -77,6 +78,54 @@ Colorbar(fig[:,2]; colorrange, scale=colorscale, label=label"p / Pa", ticks=10.0
 axislegend(ax_λ; framevisible=false)
 fig
 
-# ## Group-contribution model
-# 
-# ...
+# ## Group-contribution model: `GCES`
+#
+# If no [`RefpropRES`](@ref) parameters are available for a fluid, the [`GCES`](@ref) model can be used. Its parameters are predicted from the functional groups of the molecule.
+
+# ### 1. Create the entropy scaling model
+#
+# In this example, we will calculate the viscosity of *n*-tetradecane with the [`GCES`](@ref) model. First, we determine its functional groups from the SMILES string using the package `GCIdentifier.jl`:
+
+using GCIdentifier
+
+components = get_groups_from_smiles("CCCCCCCCCCCCCC", gcPCPSAFTGroups)
+
+# In contrast to `RefpropRES`, the component name alone is not sufficient, as the model needs to know which functional groups the molecule consists of. `components` therefore contains the name together with the number of each group (here 2 × `CH3` and 12 × `CH2`). With this, the model can be created:
+
+model = GCES(components)
+
+# The required `HomogcPCPSAFT` EoS is created automatically. It can also be passed explicitly, e.g. `GCES(components, HomogcPCPSAFT(components))`, but it has to be a homosegmented group-contribution PCP-SAFT, as the model uses its group parameters.
+
+
+# ### 2. Calculating transport properties
+#
+# Again, we calculate the viscosity of saturated vapor and liquid states. As the group-contribution parameters were fitted without data close to the critical point, we only consider temperatures $T / T_c \in \{0.5, 0.52, \dots , 0.88, 0.9\}$.
+
+Tc = first(crit_pure(model.eos))
+Tx = Tc .* [0.5:0.02:0.9;]
+px, vlx, vvx = zeros(length(Tx)), zeros(length(Tx)), zeros(length(Tx))
+for (i,Ti) in enumerate(Tx) 
+    px[i], vlx[i], vvx[i] = saturation_pressure(model.eos, Ti)
+end
+
+ηl = viscosity.(model, px, Tx; phase=:liquid) 
+ηv = viscosity.(model, px, Tx; phase=:vapor)
+nothing #hide
+
+# Alternatively, the `VT_` functions could be used, e.g. for ηl:
+
+ηl = EntropyScaling.VT_viscosity.(model, vlx, Tx)
+nothing #hide
+
+# ### 3. Plotting the results
+
+fig = Figure()
+ax_η = Axis(fig[1,1]; title="Viscosity n-tetradecane", ylabel=label"η / Pa s", yscale=log10)
+colorrange, colorscale =(1e3, 2e6), log10
+
+scatter!(ax_η, Tx, ηl; color=px, marker=:utriangle, colorrange, colorscale, label="sat. liquid")
+scatter!(ax_η, Tx, ηv; color=px, marker=:diamond, colorrange, colorscale, label="sat. vapor")
+
+Colorbar(fig[:,2]; colorrange, scale=colorscale, label=label"p / Pa", ticks=10.0.^(3:6))
+axislegend(ax_η; framevisible=false)
+fig
