@@ -54,7 +54,7 @@ function GCES(components, eos=nothing; userlocations=Dict(), verbose=false)
     _components = CL.format_components(components)
     γ = 0.45
 
-    _eos = _build_homogc_pcsaft(_components, eos)
+    _eos = _build_homogc_pcsaft(components, eos)
     groups = _eos.groups
     groups_eos = deepcopy(groups)
     mₐ = _eos.params.segment
@@ -81,7 +81,7 @@ function GCES(components, eos=nothing; userlocations=Dict(), verbose=false)
         components_missing = [all(_v.ismissingvalues[i] for (_, _v) in _params) for i in eachindex(_components)]
 
         if any(components_missing)
-            verbose && @info "No RefpropRES $(name(prop)) parameters found for components: $(join(_components[components_missing],','))."
+            verbose && @info "No GCES $(name(prop)) parameters found for components: $(join(_components[components_missing],','))."
         else
             Aₐ = _params["A"]
             Bₐ = _params["B"]
